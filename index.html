@@ -607,8 +607,10 @@
           <button type="button" class="tab-btn active flex-1 py-2.5 px-3 rounded-full text-xs sm:text-sm" data-tab="plan">
             Plan Our Date
           </button>
-          <button type="button" class="tab-btn flex-1 py-2.5 px-3 rounded-full text-xs sm:text-sm" data-tab="notes">
-            Little Notes
+          <button type="button" class="tab-btn flex-1 py-2.5 px-3 rounded-full text-xs sm:text-sm inline-flex items-center justify-center gap-1.5" data-tab="notes">
+            <span>Little Notes</span>
+            <span id="notesBadge" class="inline-flex items-center justify-center w-5 h-5 rounded-full text-[10px] font-bold text-white animate-heartbeat"
+                  style="background: #d95d7a; box-shadow: 0 2px 6px rgba(159,43,71,0.35);">6</span>
           </button>
           <button type="button" class="tab-btn flex-1 py-2.5 px-3 rounded-full text-xs sm:text-sm" data-tab="ticket">
             Our Ticket
@@ -716,6 +718,13 @@
               Pull Another Note 💌
             </button>
           </div>
+
+          <div class="text-center mt-5">
+            <button id="backToTicketBtn" type="button" class="text-xs font-semibold underline underline-offset-4 cursor-pointer transition-colors hover:opacity-80"
+                    style="color: var(--berry);">
+              View Our Date Ticket 🎟️
+            </button>
+          </div>
         </div>
 
         <!-- ===== TAB 3: OUR DATE TICKET ===== -->
@@ -788,6 +797,20 @@
             </button>
           </div>
 
+          <!-- Cute nudge to Little Notes -->
+          <div id="notesNudgeBox" class="max-w-lg mx-auto mt-5 mb-2 p-4 rounded-2xl text-center"
+               style="background: linear-gradient(145deg, #fff5f7 0%, #fcecef 100%); border: 1.5px solid rgba(217,107,131,0.36);">
+            <p class="font-display italic text-base sm:text-lg mb-2.5" style="color: var(--berry);">
+              Wait — don't leave yet! I left 6 little notes for you 💌
+            </p>
+            <button id="goToNotesBtn" type="button"
+                    class="px-6 py-2.5 rounded-full text-sm font-semibold text-white inline-flex items-center gap-2 transition-all hover:scale-[1.03] active:scale-[0.98]"
+                    style="background: linear-gradient(135deg, #b83254 0%, #d95d7a 100%); box-shadow: 0 8px 18px -8px rgba(159,43,71,0.48); cursor: pointer;">
+              <span>Open My Little Notes</span>
+              <span aria-hidden="true">→</span>
+            </button>
+          </div>
+
           <div class="flex items-center justify-center gap-5 text-xs font-medium mt-4" style="color: var(--ink-soft);">
             <button id="editPlanBtn" type="button" class="underline underline-offset-4 hover:text-[#9f2b47] transition-colors cursor-pointer">
               Change my picks
@@ -825,25 +848,25 @@
           id: 'church',
           emoji: '⛪',
           title: 'Church Date',
-          desc: ''
+          desc: 'Peaceful prayers, soft light, and quiet moments together.'
         },
         {
           id: 'mvp',
           emoji: '☕',
-          title: 'Muvattupuzha',
-          desc: ''
+          title: 'Muvattupuzha (MVP)',
+          desc: 'Close by, cozy drive, good coffee, food & endless laughs.'
         },
         {
           id: 'kochi',
           emoji: '🌅',
           title: 'Kochi',
-          desc: ''
+          desc: 'Marine Drive breeze, Fort Kochi sunsets & pretty cafes.'
         },
         {
           id: 'all',
           emoji: '✨',
           title: 'All of Them!',
-          desc: ''
+          desc: 'Why choose one? Let’s make a whole dream trail of all three.'
         },
         {
           id: 'custom',
@@ -1104,6 +1127,12 @@
           }
         });
         if (tabId === 'ticket') renderTicket();
+        if (tabId === 'notes') {
+          const badge = $('notesBadge');
+          if (badge) badge.style.display = 'none';
+          const nudge = $('notesNudgeBox');
+          if (nudge) nudge.style.display = 'none';
+        }
       }
 
       /* ======================== FLOATING PETALS CANVAS ======================== */
@@ -1596,34 +1625,40 @@
           setEmailStatus('Sending your date answer...', 'info');
 
           try {
+            const fd = new FormData();
+            fd.append('_subject', "Aksa said YES! Her Date Choices ♥");
+            fd.append('_template', 'table');
+            fd.append('_captcha', 'false');
+            fd.append('From', 'Aksa');
+            fd.append('Answer', "YES! I'd love to go on a date with you!");
+            fd.append('Selected Date(s)', dates.join(', '));
+            fd.append('Destination', places.join(', '));
+            fd.append('Sweet Extras', extras.length ? extras.join(', ') : 'None selected');
+            fd.append("Aksa's Note", note || 'No extra note');
+
             const resp = await fetch(FORMSUBMIT_URL, {
               method: 'POST',
-              headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json'
-              },
-              body: JSON.stringify({
-                _subject: "Aksa said YES! Her Date Choices ♥",
-                _template: 'table',
-                _captcha: 'false',
-                From: 'Aksa',
-                Answer: "YES! I'd love to go on a date with you!",
-                'Selected Date(s)': dates.join(', '),
-                Destination: places.join(', '),
-                'Sweet Extras': extras.length ? extras.join(', ') : 'None selected',
-                "Aksa's Note": note || 'No extra note'
-              })
+              headers: { 'Accept': 'application/json' },
+              body: fd
             });
             const data = await resp.json().catch(() => ({}));
-            if (resp.ok && (data.success === 'true' || data.success === true || !('success' in data))) {
+            const msg = String(data.message || '');
+
+            if (resp.ok && (data.success === 'true' || data.success === true)) {
               setEmailStatus('Sent straight to his inbox! ♥', 'success');
               showToast('Sent to him! Can’t wait for our date ♥');
               if (lbl) lbl.textContent = 'Send Again';
+            } else if (/activat/i.test(msg)) {
+              setEmailStatus('One-time setup: open rvinjaimi@gmail.com (check Spam too) and click "Activate Form" from FormSubmit, then press Send Again!', 'warn');
+              if (lbl) lbl.textContent = 'Send Again';
             } else {
-              throw new Error(data.message || 'Could not send automatically');
+              throw new Error(msg || 'Network blocked or not hosted on https:// yet');
             }
           } catch (err) {
-            setEmailStatus('Could not auto-send right now. Tap "Send to His Email" to open your mail app, or copy your reply text.', 'warn');
+            const reason = (window.location.protocol === 'file:')
+              ? 'Open this from your https:// GitHub Pages link (auto-email does not run from a local file).'
+              : (err && err.message ? err.message : 'Auto-send was blocked.');
+            setEmailStatus(reason + ' You can also tap "Open Email App" or "Copy Reply Text".', 'warn');
             if (lbl) lbl.textContent = 'Open Email App';
             if (openFallbackIfNeeded) {
               const subject = encodeURIComponent("Aksa said YES! Our Date Plan ♥");
@@ -1672,6 +1707,18 @@
         $('editPlanBtn').addEventListener('click', () => {
           playSoftClick();
           switchTab('plan');
+        });
+
+        $('goToNotesBtn').addEventListener('click', () => {
+          playChime([523.25, 659.25, 783.99], 0.08);
+          switchTab('notes');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+
+        $('backToTicketBtn').addEventListener('click', () => {
+          playSoftClick();
+          switchTab('ticket');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         });
 
         $('replayBtn').addEventListener('click', () => {
